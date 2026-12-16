@@ -41,6 +41,7 @@ const (
 	styleStack     = "stack"
 	styleOverlap   = "overlap"
 	styleWeather   = "weather"
+	styleFace      = "face"
 )
 
 // clockStyleChoice is one choice on Clock style: its English label (for Home Assistant and the
@@ -68,6 +69,7 @@ var clockStyles = []clockStyleChoice{
 	{"Stack", styleStack},
 	{"Overlap", styleOverlap},
 	{"Weather", styleWeather},
+	{"Face", styleFace},
 }
 
 // clockStyleList is every Clock style choice now: the built-in styles, then installed add-ons

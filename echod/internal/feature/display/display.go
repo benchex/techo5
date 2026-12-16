@@ -4034,6 +4034,9 @@ func (d *Display) frame() (next time.Duration) {
 		if rainbowHere(s) && d.r.rainbow.Busy() {
 			ckey = "" // Rainbow's light still going out over the clock
 		}
+		if d.r.idleFaceDrawn {
+			ckey = "" // the face moves though the scene does not (idle_face.go)
+		}
 	} else {
 		d.clockKeyAt = 0
 	}
@@ -4146,6 +4149,9 @@ func (d *Display) frame() (next time.Duration) {
 		return wait
 	}
 	if (s.phase == "idle" || s.phase == "lingering") && !s.showVolume {
+		if d.r.idleFaceDrawn {
+			return idleFaceWait(time.Now())
+		}
 		if d.r.c64Drawn {
 			// The cursor blinks (skin_c64.go), on the same grid of Unix milliseconds its phase is read on.
 			return c64Blink - time.Duration(now.UnixMilli()%c64Blink.Milliseconds())*time.Millisecond

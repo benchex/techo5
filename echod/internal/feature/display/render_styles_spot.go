@@ -93,6 +93,8 @@ func (r *roundRenderer) styledClockFace(s roundScene, style string) {
 		r.overlapFace(s)
 	case styleWeather:
 		r.weatherStyleFace(s)
+	case styleFace:
+		r.idleFaceRound(s)
 	}
 }
 
@@ -651,4 +653,16 @@ func (r *roundRenderer) weatherStyleFace(s roundScene) {
 		r.centered(r.fitted(false, 28, sky, 280), sky, 392, colDim)
 	}
 	r.footLine(s, 432, "")
+}
+
+// idleFaceRound is the Face style on the round screen (idle_face.go): the face, and the time under it.
+func (r *roundRenderer) idleFaceRound(s roundScene) {
+	w, h := r.dst.Rect.Dx(), r.dst.Rect.Dy()
+	drawIdleFace(r.dst, image.Rect(0, h/5, w, h*3/5), s.now, colBackground)
+	r.idleFaceDrawn = true
+	text := clockHM(s.now)
+	if ampm := clockSuffix(s.now); ampm != "" {
+		text += " " + ampm
+	}
+	r.centered(r.body, text, h*3/4, colDim)
 }

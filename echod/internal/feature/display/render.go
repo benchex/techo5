@@ -504,6 +504,8 @@ type renderer struct {
 	// it (the sign-in page, a QR scan, a camera test): only such a frame is kept by its key.
 	plainDrawn bool
 
+	// idleFaceDrawn is the Face clock style in the frame last drawn, which moves by itself.
+	idleFaceDrawn bool
 	// c64Drawn is the Commodore 64 skins' screen in the frame last drawn, whose cursor blinks
 	// (skin_c64.go); c64Faces are its pixel font at the sizes it has drawn in.
 	c64Drawn bool
@@ -836,7 +838,7 @@ func (r *renderer) draw(s scene) {
 			r.addonForgetFace(&r.addon, true)
 		}
 	}()
-	r.artDrawn, r.c64Drawn = false, false
+	r.artDrawn, r.c64Drawn, r.idleFaceDrawn = false, false, false
 	r.weatherRight, r.weatherDrawn = false, false
 	r.setWeatherAt(image.Rectangle{})
 	r.setTempAt(image.Rectangle{})

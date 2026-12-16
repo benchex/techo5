@@ -159,6 +159,8 @@ func (r *renderer) styledClock(s scene, style string) {
 	case styleWeather:
 		r.weatherStyle(s, box)
 		corner = false
+	case styleFace:
+		r.idleFaceStyle(s, box)
 	}
 	if glance {
 		r.glanceStrip(s.glance, s.callButton, s.strip)
@@ -786,7 +788,7 @@ func dashWhen(e hass.Event, now time.Time) (day, hhm string) {
 // Dashboard, the Agenda and World are pages of their own rather than a clock, and keep the whole
 // screen.
 func cornerStyle(style string) bool {
-	return style != styleDashboard && style != styleAgenda && style != styleWorld && style != styleWeather && !isAddonFace(style)
+	return style != styleDashboard && style != styleAgenda && style != styleWorld && style != styleWeather && style != styleFace && !isAddonFace(style)
 }
 
 // cornerPct is the share of the width a style gets in a corner, the most of it the date may take.
@@ -820,4 +822,19 @@ func (r *renderer) cornerBox(s scene, style string, align, bottom int) image.Rec
 		}
 	}
 	return image.Rect(x, bottom-h, x+w, bottom)
+}
+
+// idleFaceStyle is the Face style (idle_face.go): the face, with the time and the date under it.
+func (r *renderer) idleFaceStyle(s scene, box image.Rectangle) {
+	area := box
+	area.Max.Y -= r.s(104)
+	drawIdleFace(r.dst, area, s.now, walnut)
+	r.idleFaceDrawn = true
+	text := clockHM(s.now)
+	if ampm := clockSuffix(s.now); ampm != "" {
+		text += " " + ampm
+	}
+	x := box.Min.X + (box.Dx()-r.width(r.title, text))/2
+	r.text(r.title, text, x, box.Max.Y-r.s(52), cream)
+	r.styleDateUnder(s, box, box.Max.Y-r.s(8))
 }

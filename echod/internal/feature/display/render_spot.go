@@ -347,6 +347,8 @@ type roundRenderer struct {
 	// artDrawn is weather moving over the art in the frame last drawn, which wants the next one soon.
 	washed   washedArt
 	artDrawn bool
+	// idleFaceDrawn is the Face clock style in the frame last drawn, which moves by itself.
+	idleFaceDrawn bool
 
 	// glow is the Glow style's images, kept between frames (glow.go).
 	glow glowBuffers
@@ -437,7 +439,7 @@ func (r *roundRenderer) draw(s roundScene) {
 	r.videoZones = nil
 	r.zmu.Unlock()
 	fillCanvas(r.dst, colBackground)
-	r.callDrawn, r.artDrawn = false, false
+	r.callDrawn, r.artDrawn, r.idleFaceDrawn = false, false, false
 	r.clearAlertTaps()
 	r.clearCameraSoundTap()
 	defer r.publishCameraTaps()

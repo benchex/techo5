@@ -2390,6 +2390,8 @@ func (d *Display) frame() (next time.Duration) {
 		return time.Second // Home Assistant connecting moves it on by itself
 	case s.showDash && !s.menuOpen:
 		return time.Second // what arrives for it wakes the loop itself
+	case d.r.idleFaceDrawn && s.phase == "idle" && !s.showVolume && !s.menuOpen:
+		return idleFaceWait(time.Now())
 	case d.r.artDrawn:
 		return skyPace(artFxFrame, time.Since(began)) // rain or snow is falling over the weather art on the screen
 	case s.eq != nil && !s.showVolume && !s.menuOpen && !s.sheetOpen && !s.showCamera && s.call.Phase == phone.Idle &&

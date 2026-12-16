@@ -53,6 +53,8 @@ var faceRest = faceLook{
 func faceFor(phase string, t float64) faceLook {
 	f := faceRest
 	switch phase {
+	case idlePhase:
+		f = idleLook(f, t)
 	case "listening":
 		// Wide awake and turned a little to one side, the eyes glancing about the person talking.
 		f.eyeW, f.eyeH = 0.18, 0.28
