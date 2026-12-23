@@ -2677,6 +2677,11 @@ surprised by a notification and relieved when a ring or a call ends, and shows h
 curious while listening, thinking while it works, then happy, or confused, sad or worried by the answer
 it gave. These four change it by hand, wherever it is shown.
 
+On the Show's Face clock the face is on the left and the time, the day and the date are on the right,
+and the face takes the touches on it: the eyes follow a finger, a tap on an eye winks it, a tap on the
+mouth makes it giggle or gasp, three taps in a row annoy it and five anger it, and a finger held on it
+pets it. A tap on the time and the date does what **Tap on the clock** says.
+
 `face_mood` sets what the face wears at rest, over everything it would do itself. It is one of BBot's
 thirty: `idle`, `content`, `relieved`, `happy`, `joy`, `excited`, `love`, `pleading`, `shy`,
 `surprised`, `scared`, `curious`, `confused`, `dizzy`, `thinking`, `focus`, `suspicious`,

@@ -833,34 +833,56 @@ func (r *renderer) idleFaceStyle(s scene, box image.Rectangle) {
 
 	x, room := col+r.s(8), box.Max.X-col-r.s(8)
 	hm := clockHM(s.now)
-	tf := r.styleFace(true, 124)
-	if tw := r.width(tf, hm); tw > room {
-		tf = r.styleFace(true, 124*room/tw)
-	}
 	day := r.styleFace(true, 34)
 	alarm := strings.TrimPrefix(alarmSuffix(s), "  ·  ")
-
-	// The block is centered on the box: the time, its suffix under it, then the lines.
-	step := 0
 	suffix := clockSuffix(s.now)
-	if suffix != "" {
-		step = max(r.s(48), r.s(6)+capHeight(r.ampm))
-	}
-	height := capHeight(tf) + step + r.s(108)
-	if alarm != "" {
-		height += r.s(42)
+
+	// The block is centered on the box: the time, its suffix under it, then the lines. In a short box (an
+	// add-on's card has the foot) the time is smaller, and the lines that would not fit are left out.
+	var tf font.Face
+	lines, step, height := r.s(108), 0, 0
+	for size := 124; ; size -= 12 {
+		tf = r.styleFace(true, size)
+		if tw := r.width(tf, hm); tw > room {
+			tf = r.styleFace(true, size*room/tw)
+		}
+		step = 0
+		if suffix != "" {
+			step = max(r.s(48), r.s(6)+capHeight(r.ampm))
+		}
+		height = capHeight(tf) + step + lines
+		if alarm != "" {
+			height += r.s(42)
+		}
+		if height <= box.Dy() {
+			break
+		}
+		if size <= 64 {
+			if lines > 0 { // the time alone
+				lines, size = 0, 124+12
+				continue
+			}
+			break
+		}
 	}
 	base := box.Min.Y + (box.Dy()-height)/2 + capHeight(tf)
 	r.text(tf, hm, x, base, cream)
-	if suffix != "" {
+	if suffix != "" && r.lineFits(base+step, r.ampm, box) {
 		r.text(r.ampm, suffix, x, base+step, r.ampmInk())
-		base += step
 	}
-	r.text(day, r.clipTo(day, locale.Weekday(s.now, screenLang()), room), x, base+r.s(64), cream)
-	date := locale.MonthDay(s.now, screenLang())
-	r.text(r.small, r.clipTo(r.small, date, room), x, base+r.s(108), dateColor(dim))
-	r.setDateAt(image.Rect(x, base+r.s(30), x+room, base+r.s(118)))
-	if alarm != "" {
+	base += step
+	if lines == 0 {
+		return
+	}
+	if r.lineFits(base+r.s(64), day, box) {
+		r.text(day, r.clipTo(day, locale.Weekday(s.now, screenLang()), room), x, base+r.s(64), cream)
+	}
+	if r.lineFits(base+r.s(108), r.small, box) {
+		date := locale.MonthDay(s.now, screenLang())
+		r.text(r.small, r.clipTo(r.small, date, room), x, base+r.s(108), dateColor(dim))
+		r.setDateAt(image.Rect(x, base+r.s(30), x+room, base+r.s(118)))
+	}
+	if alarm != "" && r.lineFits(base+r.s(150), r.tiny, box) {
 		r.text(r.tiny, r.clipTo(r.tiny, alarm, room), x, base+r.s(150), amber)
 	}
 }

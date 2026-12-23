@@ -128,7 +128,7 @@ func (s *botSpring) still() bool { return math.Abs(s.to-s.x) < 0.01 && math.Abs(
 func (s *botSpring) settle() { s.x, s.v = s.to, 0 }
 
 // What the reactions add up to in a frame.
-type botOff struct{ hx, hy, rot, sx, sy, blink, wink float64 }
+type botOff struct{ hx, hy, rot, sx, sy, blink, wink, winkL float64 }
 
 type botReaction struct {
 	dur   float64 // seconds
@@ -185,6 +185,12 @@ type botRun struct {
 // springs and timers it moves on. Actions set it from other goroutines, the screen draws from it.
 type botFace struct {
 	mu sync.Mutex
+
+	// Where the face was last drawn, and a finger on it (face_bot_touch.go).
+	band, box         image.Rectangle
+	tapN              int
+	tapAt             time.Time
+	touching, petting bool
 
 	mood      string    // the mood Home Assistant chose, or "auto": the face's own (face_bot_auto.go)
 	moodUntil time.Time // when it goes back to auto; zero for never
@@ -693,6 +699,7 @@ func (b *botFace) render(dst *image.RGBA, band image.Rectangle, v *eqView, now t
 		th.ink = mix(ground, botRGB(0, 0, 0), 0.85)
 	}
 	box := botBox(band, th.disc)
+	b.band, b.box = band, box // where a finger is on the face (face_bot_touch.go)
 	u := float64(min(box.Dx(), box.Dy()))
 	s := u / 100
 	cx, cy := float64(box.Min.X+box.Max.X)/2, float64(box.Min.Y+box.Max.Y)/2
@@ -727,6 +734,8 @@ func (b *botFace) render(dst *image.RGBA, band image.Rectangle, v *eqView, now t
 		shut := o.blink
 		if side > 0 {
 			shut = math.Max(o.blink, o.wink)
+		} else {
+			shut = math.Max(o.blink, o.winkL)
 		}
 		lidTop := botClamp(b.shape[pLidT].x+max(0, side)*b.shape[pLidSkew].x, 0, 1)
 		lidBot := botClamp(b.shape[pLidB].x, 0, 1)

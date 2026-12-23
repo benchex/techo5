@@ -296,6 +296,7 @@ type Display struct {
 	sheetSent     sliderSent            // what a sheet's slider last sent, while a finger moves it
 	dashHolds     bool                  // the drawn dashboard is up, and wants a finger held still reported
 	clockHolds    bool                  // the plain clock is up and Hold on the clock is on (gesture_hold.go)
+	faceHolds     bool                  // the plain clock is the Face, which is petted by a finger held on it (face_touch_show.go)
 	recordHolds   bool                  // an announcement is being recorded: a hold on its strip throws it away
 	photoHolds    bool                  // a slideshow photo is up and wants a hold for the hide sheet (photo_hide.go)
 	photoHide     *photoHideView        // the hide-photo sheet, while it is up
@@ -727,6 +728,7 @@ func build() *Display {
 	touch.Get().Gestures.Listen(touchHeld(d.gesture))
 	touch.Get().Contacts.Listen(touchHeld(d.panelContact))
 	touch.Get().Landed.Listen(touchHeld(d.fingerLanded))
+	touch.Get().Contacts.Listen(touchHeld(d.faceContact))
 	touch.Get().Down.Listen(touchHeld(d.fingerDown))
 	touch.Get().Down.Listen(func(down bool) {
 		if !down {
@@ -1999,7 +2001,12 @@ func (d *Display) gesture(g touch.Gesture) {
 		}
 	}
 	switch g.Kind {
+	case touch.Drag, touch.Release:
+		d.faceTouch(g) // a finger that was held on the Face, moving or lifting
 	case touch.Hold:
+		if d.faceTouch(g) {
+			return
+		}
 		d.mu.Lock()
 		clockHolds := d.clockHolds
 		d.mu.Unlock()
@@ -2226,8 +2233,10 @@ func (d *Display) gesture(g touch.Gesture) {
 		// stop or answer it, and with no dashboard set up a tap meant for one starts a turn rather than
 		// doing nothing.
 		if idle {
-			if faceInUse() {
-				bot.tap(time.Now()) // the face reacts to a touch, whatever the touch then does
+			// The Face clock takes the taps on the face itself; one on the time and the date goes on to
+			// whatever Tap on the clock says.
+			if d.faceTouch(g) {
+				return
 			}
 			switch config.Get().Screen.ClockTap {
 			case "nothing":

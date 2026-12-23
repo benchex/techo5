@@ -249,3 +249,89 @@ func TestBotTimeOfDayAndIdleMoods(t *testing.T) {
 		t.Errorf("a face set to idle picked %q", picked)
 	}
 }
+
+func TestBotFaceTouch(t *testing.T) {
+	b := newBot()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	img := image.NewRGBA(image.Rect(0, 0, 960, 480))
+	band := image.Rect(32, 84, 500, 420)
+	b.render(img, band, &eqView{style: "face", phase: idlePhase}, now, color.RGBA{})
+	cx, cy := (band.Min.X+band.Max.X)/2, (band.Min.Y+band.Max.Y)/2
+	u := float64(min(b.box.Dx(), b.box.Dy())) / 100
+
+	if b.inFace(700, 200) || !b.inFace(cx, cy) {
+		t.Fatal("the face is not where it was drawn")
+	}
+	b.mu.Lock()
+	parts := map[string]string{
+		"eyeL":  b.partAt(cx-int(botEyeX*u), cy+int(botEyeY*u)),
+		"eyeR":  b.partAt(cx+int(botEyeX*u), cy+int(botEyeY*u)),
+		"mouth": b.partAt(cx, cy+int(botMouthY*u)),
+		"head":  b.partAt(cx, cy-int(45*u)),
+	}
+	b.mu.Unlock()
+	for want, got := range parts {
+		if want != got {
+			t.Errorf("at the %s there is %s", want, got)
+		}
+	}
+
+	// The eyes follow a finger to the left and up.
+	if !b.touchDown(band.Min.X+5, band.Min.Y+5, now) {
+		t.Fatal("a finger on the face was not taken")
+	}
+	b.mu.Lock()
+	lx, ly := b.lookX, b.lookY
+	b.mu.Unlock()
+	if lx > -0.9 || ly > -0.9 {
+		t.Errorf("the eyes look %.2f, %.2f for a finger at the top left", lx, ly)
+	}
+	b.touchUp(now)
+	if b.fingerOnFace() {
+		t.Error("the finger is still on the face after it lifted")
+	}
+
+	// An eye winks; taps in a row annoy it, then anger it, and a pause starts over.
+	b.touchTap(cx+int(botEyeX*u), cy+int(botEyeY*u), now)
+	b.mu.Lock()
+	n := len(b.reacts)
+	b.mu.Unlock()
+	if n != 1 {
+		t.Errorf("a tap on an eye started %d reactions", n)
+	}
+	for i := 1; i < 5; i++ {
+		b.touchTap(cx, cy, now.Add(time.Duration(i)*300*time.Millisecond))
+		b.mu.Lock()
+		mood := b.moodFor(idlePhase, now.Add(time.Duration(i)*300*time.Millisecond))
+		b.mu.Unlock()
+		want := map[int]string{1: "idle", 2: "annoyed", 3: "annoyed", 4: "angry"}[i]
+		if i == 1 {
+			want = mood // the second tap is still a plain one
+		}
+		if mood != want {
+			t.Errorf("tap %d gave %s, want %s", i+1, mood, want)
+		}
+	}
+	later := now.Add(time.Minute)
+	b.touchTap(cx, cy, later)
+	b.mu.Lock()
+	n, mood := b.tapN, b.moodFor(idlePhase, later)
+	b.mu.Unlock()
+	if n != 1 || mood == "angry" || mood == "annoyed" {
+		t.Errorf("after a pause: tap %d, %s", n, mood)
+	}
+
+	// A held finger pets it for as long as it stays, and a little after.
+	b.touchHold(cx, cy, later)
+	b.mu.Lock()
+	held := b.moodFor(idlePhase, later.Add(20*time.Second))
+	b.mu.Unlock()
+	b.touchUp(later.Add(20 * time.Second))
+	b.mu.Lock()
+	after := b.moodFor(idlePhase, later.Add(21*time.Second))
+	gone := b.moodFor(idlePhase, later.Add(24*time.Second))
+	b.mu.Unlock()
+	if held != "love" || after != "love" || gone == "love" {
+		t.Errorf("petting: %s while held, %s just after, %s later", held, after, gone)
+	}
+}

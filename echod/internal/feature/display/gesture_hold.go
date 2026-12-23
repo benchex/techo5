@@ -70,9 +70,10 @@ func plainClock(s *scene, boring bool) bool {
 // clockHoldScene says whether the plain clock is what is up, and so whether holds are wanted for it.
 func (d *Display) clockHoldScene(plainClock bool) {
 	want := plainClock && config.Get().Screen.ClockHold
+	face := plainClock && faceOnClock()
 	d.mu.Lock()
-	changed := want != d.clockHolds
-	d.clockHolds = want
+	changed := want != d.clockHolds || face != d.faceHolds
+	d.clockHolds, d.faceHolds = want, face
 	d.mu.Unlock()
 	if changed {
 		d.applyHolds()

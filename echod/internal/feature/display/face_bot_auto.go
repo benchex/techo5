@@ -61,7 +61,11 @@ func (b *botFace) event(mood string, seconds float64, reaction string, now time.
 
 // push starts a reaction, keeping no more than a few waiting. b.mu is held.
 func (b *botFace) push(name string, now time.Time) {
-	if r, ok := botReactions[name]; ok && len(b.reacts) < 16 {
+	r, ok := botReactions[name]
+	if !ok {
+		r, ok = botTouchReactions[name]
+	}
+	if ok && len(b.reacts) < 16 {
 		b.reacts = append(b.reacts, botRun{r, now})
 	}
 }
