@@ -3,6 +3,9 @@
 package home
 
 const (
+	// thumbSide is the square a cover or a logo is made into (meta.go).
+	thumbSide = 240
+
 	// cameraFrameW and H are the size frames are scaled to fit: the sensor's 4:3, which the round
 	// panel crops to its circle.
 	cameraFrameW = 640

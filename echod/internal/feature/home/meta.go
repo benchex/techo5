@@ -23,18 +23,14 @@ import (
 // background — the album art when there is a song with one, the station's logo otherwise.
 // Polled from the station's service while the radio runs; the screen draws whatever is here.
 
-const (
-	metaEvery = 15 * time.Second
+//
+// artW and artH, the size the background picture is made to fit, live in the panel_*.go files,
+// because they are the panel and the panel is not the same on every device. The now-playing page
+// draws the picture at one to one, so a picture built at the Show 5's 960x480 covered only the
+// top left of a Show 8 and left the rest bare. So does thumbSide, the square a picture is also made
+// into, for a screen that shows it as a picture rather than behind the words.
 
-	// thumbSide is the square a picture is also made into, for a screen that shows it as a picture
-	// rather than behind the words (the Spot's round one).
-	//
-	// artW and artH — the size the background picture is made to fit — live in the panel_*.go files,
-	// because they are the panel and the panel is not the same on every device. The now-playing page
-	// draws the picture at one to one, so a picture built at the Show 5's 960x480 covered only the
-	// top left of a Show 8 and left the rest bare.
-	thumbSide = 240
-)
+const metaEvery = 15 * time.Second
 
 // meta is the state the poller keeps.
 type meta struct {

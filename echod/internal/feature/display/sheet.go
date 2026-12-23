@@ -167,6 +167,7 @@ func categoryRows(sv sheetView) (rows []settingRow, note string) {
 		rows = append(rows,
 			settingRow{id: "musicstrip", label: tr("now_playing"), sub: tr("full_page_or_a_strip_over_the_clock"), kind: ctlChoice, value: stripOptionText()},
 			settingRow{id: "musiclayout", label: tr("now_playing_layout"), kind: ctlChoice, value: musicLayoutChoices()[musicLayoutIndex()]},
+			settingRow{id: "swipemusic", label: tr("swipe_opens_music"), sub: tr("swipe_opens_music_sub"), kind: ctlToggle, on: config.Get().Screen.SwipeMusic},
 			settingRow{id: "follow", label: tr("now_playing_follows"), sub: tr("another_speaker_s_music_while_this_one_is_quiet"), kind: ctlChoice, value: followText(st.demo)},
 			settingRow{id: "lyrics", label: tr("lyrics"), sub: tr("the_words_in_time_looked_up_at_lrclib"), kind: ctlToggle, on: home.LyricsOn()},
 		)
@@ -995,10 +996,8 @@ func (d *Display) choose(id string, i int) {
 	case "musicstrip":
 		d.setMusicStrip(i)
 	case "musiclayout":
-		if i == 0 || i == 1 {
-			if err := config.Set().Screen().ModernNowPlaying(i == 1); err != nil {
-				slog.Warn("saving the now playing layout failed", "err", err)
-			}
+		if err := setMusicLayout(i); err != nil {
+			slog.Warn("saving the now playing layout failed", "err", err)
 		}
 	case "clockstyle":
 		d.setClockStyle(i)
@@ -1303,6 +1302,10 @@ func (d *Display) rowTap(id string, p part, opt int) {
 		home.Get().SetAlertsOn(!home.AlertsOn())
 	case "camerasound":
 		home.Get().SetCameraSound(!home.CameraSound())
+	case "swipemusic":
+		if err := config.Set().Screen().SwipeMusic(!config.Get().Screen.SwipeMusic); err != nil {
+			slog.Warn("saving what the left swipe opens failed", "err", err)
+		}
 	case "lyrics":
 		safe.Go("lyrics from the screen", func() { home.Get().SetLyricsOn(!home.LyricsOn()) })
 	case "nightinfo":

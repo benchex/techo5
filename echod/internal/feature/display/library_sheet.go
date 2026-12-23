@@ -935,7 +935,11 @@ func (d *Display) libraryTap(x, y int) bool {
 	case libPartDone:
 		d.mu.Lock()
 		d.dashLibrary = nil
+		swiped := d.libSwiped
 		d.mu.Unlock()
+		if swiped {
+			d.closeDashboard() // opened from the clock, so the clock is what it was over
+		}
 	case libPartNowPlaying:
 		// The library and the dashboard under it go, and Now Playing is the idle screen again.
 		d.showMusicPage()

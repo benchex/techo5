@@ -79,12 +79,26 @@ func stripChoices() []string { return stripOptions }
 func stripIndexShared() int  { return stripIndex() }
 
 func musicLayoutChoices() []string {
-	return []string{tr("now_playing_classic"), tr("now_playing_modern")}
+	return []string{tr("now_playing_classic"), tr("now_playing_modern"), tr("now_playing_hub")}
 }
 
 func musicLayoutIndex() int {
-	if config.Get().Screen.ModernNowPlaying {
+	switch sc := config.Get().Screen; {
+	case sc.HubNowPlaying:
+		return 2
+	case sc.ModernNowPlaying:
 		return 1
 	}
 	return 0
+}
+
+// setMusicLayout saves the layout at i of musicLayoutChoices.
+func setMusicLayout(i int) error {
+	switch i {
+	case 0, 1:
+		return config.Set().Screen().ModernNowPlaying(i == 1)
+	case 2:
+		return config.Set().Screen().HubNowPlaying(true)
+	}
+	return nil
 }

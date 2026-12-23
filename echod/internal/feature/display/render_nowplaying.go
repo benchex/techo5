@@ -19,6 +19,10 @@ import (
 // talk. Over it: the weather top left, the time top right, the station, the song and who plays
 // it across the middle, and what a tap does at the bottom.
 func (r *renderer) nowPlaying(s scene) {
+	if s.hubMusic {
+		r.hubNowPlaying(s)
+		return
+	}
 	if s.modernMusic {
 		r.modernNowPlaying(s)
 		return

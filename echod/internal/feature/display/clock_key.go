@@ -77,7 +77,7 @@ type clockKey struct {
 	radio                                home.Radio // its pictures by identity, below
 	radioArt, radioThumb                 uintptr
 	weather                              home.Weather
-	modernMusic                          bool
+	modernMusic, hubMusic, hubMenu       bool
 	nextUp                               nextUpKey
 	nightDim                             bool
 	addonCard                            addonCardKey
@@ -150,7 +150,7 @@ func clockKeyOf(s scene, at time.Time) clockKey {
 		linkDown: s.linkDown, addonListening: s.addonListening, glance: s.glance, showVolume: s.showVolume, volSlider: s.volSlider,
 		update: [3]string{s.updatePhase, s.updateTarget, s.updateMessage}, updateOn: s.updateActive,
 		updateProgress: s.updateProgress, call: s.call, atDoor: s.atDoor, callBar: s.callBar,
-		timers: s.timers, radio: s.radio, weather: s.weather, modernMusic: s.modernMusic, nightDim: s.nightDim,
+		timers: s.timers, radio: s.radio, weather: s.weather, modernMusic: s.modernMusic, hubMusic: s.hubMusic, hubMenu: s.hubMenu, nightDim: s.nightDim,
 		alerts: s.alerts, callButton: s.callButton, slideshowTrouble: s.slideshowTrouble, missed: s.missed,
 		strip: s.strip, musicAway: s.musicAway, spoken: s.spoken, libraryWord: s.libraryWord, pin: s.pin,
 		setupAsking: s.setupAsking, takes: s.takes, join: s.join, style: s.style, artFx: s.artFx, press: s.press,
