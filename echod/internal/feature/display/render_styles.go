@@ -824,17 +824,43 @@ func (r *renderer) cornerBox(s scene, style string, align, bottom int) image.Rec
 	return image.Rect(x, bottom-h, x+w, bottom)
 }
 
-// idleFaceStyle is the Face style (idle_face.go): the face, with the time and the date under it.
+// idleFaceStyle is the Face style (idle_face.go): the face filling the left of the screen, and on the
+// right the time, the day, the date and the next alarm, as the Agenda has them.
 func (r *renderer) idleFaceStyle(s scene, box image.Rectangle) {
-	area := box
-	area.Max.Y -= r.s(104)
-	drawIdleFace(r.dst, area, s.now, walnut)
+	col := box.Min.X + box.Dx()*52/100
+	drawIdleFace(r.dst, image.Rect(box.Min.X, box.Min.Y, col, box.Max.Y), s.now, walnut)
 	r.idleFaceDrawn = true
-	text := clockHM(s.now)
-	if ampm := clockSuffix(s.now); ampm != "" {
-		text += " " + ampm
+
+	x, room := col+r.s(8), box.Max.X-col-r.s(8)
+	hm := clockHM(s.now)
+	tf := r.styleFace(true, 124)
+	if tw := r.width(tf, hm); tw > room {
+		tf = r.styleFace(true, 124*room/tw)
 	}
-	x := box.Min.X + (box.Dx()-r.width(r.title, text))/2
-	r.text(r.title, text, x, box.Max.Y-r.s(52), cream)
-	r.styleDateUnder(s, box, box.Max.Y-r.s(8))
+	day := r.styleFace(true, 34)
+	alarm := strings.TrimPrefix(alarmSuffix(s), "  ·  ")
+
+	// The block is centered on the box: the time, its suffix under it, then the lines.
+	step := 0
+	suffix := clockSuffix(s.now)
+	if suffix != "" {
+		step = max(r.s(48), r.s(6)+capHeight(r.ampm))
+	}
+	height := capHeight(tf) + step + r.s(108)
+	if alarm != "" {
+		height += r.s(42)
+	}
+	base := box.Min.Y + (box.Dy()-height)/2 + capHeight(tf)
+	r.text(tf, hm, x, base, cream)
+	if suffix != "" {
+		r.text(r.ampm, suffix, x, base+step, r.ampmInk())
+		base += step
+	}
+	r.text(day, r.clipTo(day, locale.Weekday(s.now, screenLang()), room), x, base+r.s(64), cream)
+	date := locale.MonthDay(s.now, screenLang())
+	r.text(r.small, r.clipTo(r.small, date, room), x, base+r.s(108), dateColor(dim))
+	r.setDateAt(image.Rect(x, base+r.s(30), x+room, base+r.s(118)))
+	if alarm != "" {
+		r.text(r.tiny, r.clipTo(r.tiny, alarm, room), x, base+r.s(150), amber)
+	}
 }
