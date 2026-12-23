@@ -4,7 +4,21 @@ package display
 
 import (
 	"image"
+
+	"github.com/HuskerMinion/techo5/echod/internal/feature/phone"
 )
+
+// botObserveShow tells the face (face_bot_auto.go) how the Show is on this frame.
+func botObserveShow(s scene) {
+	if !faceInUse() {
+		return
+	}
+	bot.observe(botEvents{
+		now: s.now, phase: s.phase, reply: s.reply, failed: s.failed,
+		ringing: s.ring.any(), call: s.call.Phase != phone.Idle, alert: s.notifyPulse > 0,
+		tod: botTimeOfDay(s.now),
+	})
+}
 
 // faceTurn draws the whole turn page in the Face style (turn_face.go): the face on the left and the
 // words beside it on the right, against the face, the block of them in the middle of the height.

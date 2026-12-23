@@ -17,14 +17,14 @@ import (
 func (d *Display) faceActions() []*esphome.Action {
 	return []*esphome.Action{{
 		Name:        "face_mood",
-		Description: "Set the face's mood (idle, happy, sad, angry, sleepy, ...), or classic for the original face.",
+		Description: "Set the face's mood (idle, happy, sad, angry, sleepy, ...), auto to leave it to the face, or classic for the original face.",
 		Args: []esphome.Arg{
 			{Name: "mood", Type: esphome.ArgString, Example: "happy"},
-			{Name: "seconds", Type: esphome.ArgInt, Description: "Go back to idle after this long; 0 or none to stay."},
+			{Name: "seconds", Type: esphome.ArgInt, Description: "Give the face back to itself (auto) after this long; 0 to stay."},
 		},
 		Run: func(c esphome.Call) (any, error) {
 			if !bot.setMood(c.String("mood"), float64(c.Int("seconds")), time.Now()) {
-				return nil, fmt.Errorf("face: no mood %q; one of classic, %s", c.String("mood"), strings.Join(botMoodOrder, ", "))
+				return nil, fmt.Errorf("face: no mood %q; one of auto, classic, %s", c.String("mood"), strings.Join(botMoodOrder, ", "))
 			}
 			d.wake()
 			return nil, nil

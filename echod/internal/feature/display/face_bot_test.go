@@ -114,3 +114,138 @@ func TestBotFaceDrawsInTheBand(t *testing.T) {
 		}
 	}
 }
+
+func TestBotAnswerMood(t *testing.T) {
+	for _, c := range []struct{ reply, failed, mood string }{
+		{"", "no connection", "worried"},
+		{"", "", "happy"},
+		{"Sorry, I didn't catch that.", "", "confused"},
+		{"I can't do that.", "", "sad"},
+		{"You're welcome!", "", "happy"},
+		{"Would you like the kitchen light too?", "", "curious"},
+		{"It's 72 degrees and sunny!", "", "joy"},
+		{"It is 72 degrees.", "", "content"},
+	} {
+		if mood, _ := botAnswerMood(c.reply, c.failed); mood != c.mood {
+			t.Errorf("%q failed %q: %s, want %s", c.reply, c.failed, mood, c.mood)
+		}
+	}
+	for _, mood := range []string{"worried", "happy", "confused", "sad", "curious", "joy", "content"} {
+		if _, ok := botMoods[mood]; !ok {
+			t.Errorf("answer mood %q is not a mood", mood)
+		}
+	}
+	for _, m := range botIdleMoods {
+		if _, ok := botMoods[m.mood]; !ok {
+			t.Errorf("idle mood %q is not a mood", m.mood)
+		}
+		if _, ok := botReactions[m.reaction]; m.reaction != "" && !ok {
+			t.Errorf("idle reaction %q is not a reaction", m.reaction)
+		}
+	}
+}
+
+func TestBotObserveEvents(t *testing.T) {
+	b := newBot()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	ev := botEvents{now: now, phase: "idle"}
+	b.observe(ev) // the first look starts nothing
+	b.mu.Lock()
+	if len(b.reacts) != 0 || b.evMood != "" {
+		t.Fatal("the first frame started an event")
+	}
+	b.mu.Unlock()
+
+	// A ring that ends: relieved for a few seconds, with a nod.
+	ev.ringing = true
+	b.observe(ev)
+	ev.ringing, ev.now = false, now.Add(time.Second)
+	b.observe(ev)
+	b.mu.Lock()
+	mood := b.moodFor(idlePhase, ev.now.Add(time.Second))
+	late := b.moodFor(idlePhase, ev.now.Add(5*time.Second))
+	n := len(b.reacts)
+	b.mu.Unlock()
+	if mood != "relieved" || late != "idle" || n != 1 {
+		t.Errorf("after a ring: %s, then %s, %d reactions", mood, late, n)
+	}
+
+	// A notification starting: surprised.
+	ev.alert, ev.now = true, now.Add(10*time.Second)
+	b.observe(ev)
+	b.mu.Lock()
+	mood = b.moodFor(idlePhase, ev.now)
+	b.mu.Unlock()
+	if mood != "surprised" {
+		t.Errorf("a notification gave %s", mood)
+	}
+
+	// A turn that ends: the answer's mood, until the turn is gone; and what was told still wins.
+	ev.alert, ev.phase, ev.reply, ev.now = false, "lingering", "Sorry, I can't.", now.Add(30*time.Second)
+	b.observe(ev)
+	b.mu.Lock()
+	sad := b.moodFor("lingering", ev.now)
+	b.mu.Unlock()
+	ev.phase, ev.now = "idle", now.Add(35*time.Second)
+	b.observe(ev)
+	b.mu.Lock()
+	gone := b.lingerMood
+	b.mu.Unlock()
+	if sad != "sad" || gone != "" {
+		t.Errorf("lingering gave %q, and %q is left after", sad, gone)
+	}
+	b.setMood("angry", 0, ev.now)
+	ev.ringing = true
+	b.observe(ev)
+	ev.ringing = false
+	b.observe(ev)
+	b.mu.Lock()
+	told := b.moodFor(idlePhase, ev.now)
+	b.mu.Unlock()
+	if told != "angry" {
+		t.Errorf("a mood set by face_mood gave way to %q", told)
+	}
+	b.setMood("auto", 0, ev.now)
+}
+
+func TestBotTimeOfDayAndIdleMoods(t *testing.T) {
+	b := newBot()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	b.observe(botEvents{now: now, phase: "idle", tod: "sleepy"})
+	b.mu.Lock()
+	got := b.moodFor(idlePhase, now)
+	b.mu.Unlock()
+	if got != "sleepy" {
+		t.Errorf("the evening gave %q", got)
+	}
+	b.observe(botEvents{now: now, phase: "idle"})
+
+	// Its own moods: one now and then, for a few seconds, then idle until the next.
+	img := image.NewRGBA(image.Rect(0, 0, 100, 100))
+	v := &eqView{style: "face", phase: idlePhase}
+	b.render(img, img.Rect, v, now, color.RGBA{})
+	b.mu.Lock()
+	b.nextIdle = now.Add(time.Second)
+	b.mu.Unlock()
+	b.render(img, img.Rect, v, now.Add(2*time.Second), color.RGBA{})
+	b.mu.Lock()
+	mood, until, next := b.idleMood, b.idleUntil, b.nextIdle
+	b.mu.Unlock()
+	if mood == "" || !until.After(now.Add(2*time.Second)) || !next.After(until) {
+		t.Errorf("no mood of its own picked: %q until %v, next %v", mood, until, next)
+	}
+	// A face told to be idle stays idle, and a night's sleep is not interrupted by one.
+	b2 := newBot()
+	b2.setMood("idle", 0, now)
+	b2.render(img, img.Rect, v, now, color.RGBA{})
+	b2.mu.Lock()
+	b2.nextIdle = now
+	b2.mu.Unlock()
+	b2.render(img, img.Rect, v, now.Add(time.Second), color.RGBA{})
+	b2.mu.Lock()
+	picked := b2.idleMood
+	b2.mu.Unlock()
+	if picked != "" {
+		t.Errorf("a face set to idle picked %q", picked)
+	}
+}

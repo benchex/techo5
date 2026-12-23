@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/image/font"
 
+	"github.com/HuskerMinion/techo5/echod/internal/feature/phone"
 	"github.com/HuskerMinion/techo5/echod/pkg/addonapi"
 )
 
@@ -278,4 +279,16 @@ func (r *roundRenderer) replyParagraphSpaced(face font.Face, s string, baseline 
 		words = words[len(strings.Fields(strings.Join(lines, " "))):]
 	}
 	return r.paragraphSpaced(face, strings.Join(words, " "), baseline, c, maxLines, spacing)
+}
+
+// botObserveSpot tells the face (face_bot_auto.go) how the Spot is on this frame.
+func botObserveSpot(s roundScene) {
+	if !faceInUse() {
+		return
+	}
+	bot.observe(botEvents{
+		now: s.now, phase: s.phase, reply: s.reply, failed: s.failed,
+		ringing: s.timerRinging, call: s.call.Phase != phone.Idle, alert: s.notifyPulse > 0,
+		tod: botTimeOfDay(s.now),
+	})
 }

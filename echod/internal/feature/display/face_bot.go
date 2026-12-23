@@ -186,8 +186,8 @@ type botRun struct {
 type botFace struct {
 	mu sync.Mutex
 
-	mood      string    // the mood Home Assistant (or nobody) chose: what the face wears at rest
-	moodUntil time.Time // when it goes back to idle; zero for never
+	mood      string    // the mood Home Assistant chose, or "auto": the face's own (face_bot_auto.go)
+	moodUntil time.Time // when it goes back to auto; zero for never
 	theme     botTheme
 	classic   bool // the Face turn screen's original face, not this one
 
@@ -209,6 +209,17 @@ type botFace struct {
 	started bool
 	last    time.Time
 
+	// The automatic layer (face_bot_auto.go): what it has been told of the device, and what it has
+	// chosen to wear.
+	prev                 botEvents
+	seen                 bool
+	tod                  string // the time of day's mood: sleepy before the night, asleep in it
+	lingerMood, lingerRx string // the mood and reaction for the answer just given
+	evMood               string // a mood for an event, until evUntil
+	evUntil              time.Time
+	idleMood             string // a mood of its own, now and then, until idleUntil
+	idleUntil, nextIdle  time.Time
+
 	// The speaking mouth, smoothed by hand rather than by a spring: fast to open, slow to close.
 	mOpen, mVis, mMode, mSilent float64
 
@@ -229,7 +240,7 @@ type botFace struct {
 var bot = newBot()
 
 func newBot() *botFace {
-	b := &botFace{mood: "idle", theme: botThemes["bare"], applied: "idle"}
+	b := &botFace{mood: "auto", theme: botThemes["bare"], applied: "idle"}
 	for i := range b.shape {
 		b.shape[i] = newBotSpring(botMoods["idle"][i], 190, 24)
 	}
@@ -244,11 +255,16 @@ func (b *botFace) setMood(name string, seconds float64, now time.Time) bool {
 	defer b.mu.Unlock()
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
-		name = "idle"
+		name = "auto"
 	}
 	if name == "classic" {
 		b.classic = true
-		b.mood, b.moodUntil = "idle", time.Time{}
+		b.mood, b.moodUntil = "auto", time.Time{}
+		return true
+	}
+	if name == "auto" {
+		b.classic = false
+		b.mood, b.moodUntil = "auto", time.Time{}
 		return true
 	}
 	if _, ok := botMoods[name]; !ok {
@@ -256,7 +272,7 @@ func (b *botFace) setMood(name string, seconds float64, now time.Time) bool {
 	}
 	b.classic = false
 	b.mood, b.moodUntil = name, time.Time{}
-	if seconds > 0 && name != "idle" {
+	if seconds > 0 {
 		b.moodUntil = now.Add(time.Duration(seconds * float64(time.Second)))
 	}
 	return true
@@ -316,8 +332,9 @@ func botClamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) 
 
 func botRand(a, b float64) float64 { return a + rand.Float64()*(b-a) }
 
-// moodFor is the mood the face wears in phase: what it has been told at rest and while answering, and
-// its own for the rest of a turn.
+// moodFor is the mood the face wears in phase: its own for a turn, what it has been told (face_mood)
+// otherwise, and when it has been told nothing, what it chooses: the mood of an event just past, the
+// time of day's, a mood of its own now and then, or idle.
 func (b *botFace) moodFor(phase string, now time.Time) string {
 	switch phase {
 	case "listening":
@@ -325,12 +342,26 @@ func (b *botFace) moodFor(phase string, now time.Time) string {
 	case "thinking":
 		return "thinking"
 	case "lingering":
+		if b.lingerMood != "" {
+			return b.lingerMood
+		}
 		return "happy"
 	}
 	if !b.moodUntil.IsZero() && now.After(b.moodUntil) {
-		b.mood, b.moodUntil = "idle", time.Time{}
+		b.mood, b.moodUntil = "auto", time.Time{}
 	}
-	return b.mood
+	if b.mood != "auto" {
+		return b.mood
+	}
+	switch {
+	case b.evMood != "" && now.Before(b.evUntil):
+		return b.evMood
+	case b.tod != "":
+		return b.tod
+	case b.idleMood != "" && now.Before(b.idleUntil):
+		return b.idleMood
+	}
+	return "idle"
 }
 
 // step moves the face on to now: the springs, the blinks, the wandering look, the reactions and the
@@ -341,6 +372,7 @@ func (b *botFace) step(now time.Time, phase string, level, listen float64) {
 		b.started, b.last = true, now
 		b.blinkAt = now.Add(time.Duration(botRand(1.2, 4.2) * float64(time.Second)))
 		b.wanderAt = now
+		b.nextIdle = now.Add(time.Duration(botRand(20, 60) * float64(time.Second)))
 		for i := range b.shape {
 			b.shape[i].to = botMoods[b.moodFor(phase, now)][i]
 			b.shape[i].settle()
@@ -354,6 +386,9 @@ func (b *botFace) step(now time.Time, phase string, level, listen float64) {
 	b.last = now
 	dt = math.Min(dt, 0.25)
 
+	if b.mood == "auto" && phase == idlePhase && b.tod == "" && !now.Before(b.nextIdle) {
+		b.pickIdle(now)
+	}
 	if m := b.moodFor(phase, now); m != b.applied {
 		for i := range b.shape {
 			b.shape[i].to = botMoods[m][i]
@@ -507,8 +542,10 @@ func (b *botFace) wait(now time.Time) time.Duration {
 		return idleFrameFast
 	}
 	wait := now.Truncate(time.Second).Add(time.Second).Sub(now)
-	for _, at := range []time.Time{b.blinkAt, b.wanderAt, b.moodUntil} {
-		if !at.IsZero() {
+	// A blink or a glance that is due is drawn at once; a mood's end only if it is still to come.
+	wait = min(wait, b.blinkAt.Sub(now), b.wanderAt.Sub(now))
+	for _, at := range []time.Time{b.moodUntil, b.evUntil, b.idleUntil, b.nextIdle} {
+		if at.After(now) {
 			wait = min(wait, at.Sub(now))
 		}
 	}

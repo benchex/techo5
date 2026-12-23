@@ -2670,16 +2670,20 @@ In YAML, refer to these actions as `esphome.<node>_face_mood`, `esphome.<node>_f
 `esphome.<node>_face_look` and `esphome.<node>_face_theme`.
 
 The Face (the **Face** clock style, and the **Face** turn screen) is after [BBot](https://github.com/bwndapp/bbot):
-round eyes under lids, and a mouth, on a ball that turns to look. These four change it wherever it is
-shown. The face is its own while a voice turn plays (curious while listening, thinking, then happy once
-it has answered) and wears what it was last given the rest of the time.
+round eyes under lids, and a mouth, on a ball that turns to look. It looks after itself: it blinks and
+glances about, drifts into a mood of its own now and then, goes sleepy in the hour and a half before the
+night hours and to sleep in them (and is content for the hour and a half after), pops at a tap, is
+surprised by a notification and relieved when a ring or a call ends, and shows how a voice turn went:
+curious while listening, thinking while it works, then happy, or confused, sad or worried by the answer
+it gave. These four change it by hand, wherever it is shown.
 
-`face_mood` sets what the face wears at rest. It is one of BBot's thirty: `idle`, `content`, `relieved`,
-`happy`, `joy`, `excited`, `love`, `pleading`, `shy`, `surprised`, `scared`, `curious`, `confused`,
-`dizzy`, `thinking`, `focus`, `suspicious`, `unimpressed`, `smug`, `sly`, `bored`, `exasperated`,
-`worried`, `guilty`, `sad`, `disgusted`, `annoyed`, `angry`, `sleepy` and `sleep`; or `classic`, which
-goes back to the Face turn screen's original face. `seconds`, above zero, puts the face back to `idle`
-after that long. A mood stays until another is set, and is forgotten at a restart.
+`face_mood` sets what the face wears at rest, over everything it would do itself. It is one of BBot's
+thirty: `idle`, `content`, `relieved`, `happy`, `joy`, `excited`, `love`, `pleading`, `shy`,
+`surprised`, `scared`, `curious`, `confused`, `dizzy`, `thinking`, `focus`, `suspicious`,
+`unimpressed`, `smug`, `sly`, `bored`, `exasperated`, `worried`, `guilty`, `sad`, `disgusted`,
+`annoyed`, `angry`, `sleepy` and `sleep`; or `auto`, which gives the face back to itself; or `classic`,
+which goes back to the Face turn screen's original face. `seconds`, above zero, gives the face back to
+itself after that long. A mood stays until another is set, and is forgotten at a restart.
 
 `face_react` plays a reaction over the mood: `blink`, `wink`, `nod`, `shake`, `bounce`, `pop`, `boing`,
 `spin` or `jitter`. Several, separated by commas, play at once.

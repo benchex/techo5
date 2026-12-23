@@ -1278,6 +1278,9 @@ func (d *Display) gesture(g touch.Gesture) {
 			d.wake()
 			return
 		}
+		if idle && faceInUse() {
+			bot.tap(time.Now()) // the face reacts to a touch, whatever the touch then does
+		}
 		if idle && d.clockTapTaken() {
 			return
 		}
@@ -2324,6 +2327,7 @@ func (d *Display) frame() (next time.Duration) {
 		d.vp.drop() // kept while the video is only covered (the Show's frame loop says why)
 	}
 	drawn := time.Now()
+	botObserveSpot(s)
 	d.r.draw(s)
 	d.pressUnshown(s.press, d.r.press.shown)
 	d.mu.Lock()

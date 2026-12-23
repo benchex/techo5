@@ -2226,6 +2226,9 @@ func (d *Display) gesture(g touch.Gesture) {
 		// stop or answer it, and with no dashboard set up a tap meant for one starts a turn rather than
 		// doing nothing.
 		if idle {
+			if faceInUse() {
+				bot.tap(time.Now()) // the face reacts to a touch, whatever the touch then does
+			}
 			switch config.Get().Screen.ClockTap {
 			case "nothing":
 				return
@@ -4056,6 +4059,7 @@ func (d *Display) frame() (next time.Duration) {
 		}
 	}
 	d.clockDrawn, d.clockDrawnAt = ckey, now
+	botObserveShow(s)
 	d.r.draw(s)
 	if !d.r.plainDrawn {
 		d.clockDrawn = "" // something drew instead of the clock: its frames are not the clock's to keep
