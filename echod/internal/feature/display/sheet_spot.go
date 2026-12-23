@@ -160,6 +160,8 @@ func adaptRows(rows []settingRow, sv sheetView) []settingRow {
 			continue // the strip is the Show's; the round face has no clock page under it to share
 		case row.id == "musiclayout":
 			continue // the layout is for the rectangular page
+		case row.id == "swipemusic":
+			continue // the swipe is the Show's clock's
 		case row.id == "lyrics":
 			continue // the words need the Show's page; the round face has room for the song alone
 		case row.id == "wakesens":

@@ -14,6 +14,11 @@ import "github.com/HuskerMinion/techo5/echod/internal/layout"
 // Panel has no board to go by: these are only where it starts, until its screen says its own size
 // (SetPanelSize, size.go). Read them through slideshowSize and the rest there.
 var (
+	// thumbSide is the square a cover or a logo is made into: the largest cover Now Playing shows, 400
+	// on a Show 5 (its Hub layout), and no larger than the 600 Music Assistant is asked for. At 240 it
+	// was stretched to every one of them, and soft.
+	thumbSide = min(slideshowW*400/960, 600)
+
 	// cameraFrameW and H are the size frames are scaled to fit.
 	cameraFrameW, cameraFrameH = panelSize()
 

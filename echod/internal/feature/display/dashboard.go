@@ -54,6 +54,7 @@ func (d *Display) openDashboard() bool {
 	dashboard.Get().ClearOverride()
 	d.mu.Lock()
 	d.dash, d.dashHeld, d.dashTouched, d.dashNight = true, false, time.Now(), false
+	d.libSwiped = false
 	d.drawer, d.sheet, d.deckUp = false, false, false
 	// A custom screen opened by hand gives way too: the dashboard, asked for or opened, comes first.
 	d.customs.up = ""
@@ -381,6 +382,8 @@ func (d *Display) dashGesture(g touch.Gesture) {
 		bezel := d.r.s(dashBezel)
 		sheetUp := d.colorOpen() || d.libraryUp()
 		switch {
+		case d.swipedLibraryUp() && g.X < edge:
+			from = edgeLeft // the swipe that opened it, the other way
 		case !keys && !sheetUp && g.X < bezel:
 			from = edgeLeft
 		case !keys && !sheetUp && g.X >= d.r.w-bezel:

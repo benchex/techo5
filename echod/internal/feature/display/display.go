@@ -461,6 +461,15 @@ type Display struct {
 	bgSized, saverSized, artSized screenSized
 	musicCoverSized               screenSized
 
+	// showingHub is the last frame's page being Hub's, with what it had controls for, and hubMenuAt when
+	// its "more" card was opened or last touched, zero for not up (nowplaying_hub_show.go). libSwiped is
+	// the library up having been opened by a swipe from the clock, so that leaving it is the clock again.
+	// Under mu.
+	showingHub  bool
+	showingHubC hubControls
+	hubMenuAt   time.Time
+	libSwiped   bool
+
 	// press is the finger a press is shown under, pageShown the page the last frame drew, which a
 	// finger lands on, and pressSeq counts the presses (press.go).
 	press     pressState
@@ -1967,7 +1976,7 @@ func (d *Display) gesture(g touch.Gesture) {
 		case g.Kind == touch.SwipeLeft && d.r != nil && g.X >= d.r.w-d.r.drawerEdge():
 			// Right edge swipe opens the drawer, as on the clock.
 		case g.Kind == touch.SwipeRight && d.r != nil && g.X < d.r.drawerEdge():
-			if d.openDashboard() || d.openCustom("") {
+			if d.leftEdgeSwipe() {
 				return
 			}
 			if d.addonFaceGesture(g) {
@@ -2085,6 +2094,10 @@ func (d *Display) gesture(g touch.Gesture) {
 			slog.Info("screen: agenda by touch")
 			return
 		}
+		// Hub's Library button is in the top band, and a tap anywhere puts its "more" card away.
+		if idle && !weatherUp && !overButtons && d.hubTapFirst(image.Pt(g.X, g.Y)) {
+			return
+		}
 		// A short swipe from the top edge that never made a notch arrives as a tap; it must not
 		// start a turn. The top band is the sheet's, taps there do nothing.
 		if g.Y < topEdge {
@@ -2176,6 +2189,9 @@ func (d *Display) gesture(g touch.Gesture) {
 		if idle && showing {
 			// The now-playing screen: each button does what it says, and a tap anywhere else is
 			// play/pause, because that is what a hand put on a screen like this means.
+			if d.hubTap(image.Pt(g.X, g.Y)) {
+				return
+			}
 			if d.r != nil {
 				shuf, back, _, next, vol, rep := d.r.musicRow(modernMusic, modes, libraryWord)
 				back, next = d.r.buttonReach(back), d.r.buttonReach(next)
@@ -2288,7 +2304,7 @@ func (d *Display) gesture(g touch.Gesture) {
 	case touch.SwipeRight:
 		// From the left edge it brings the dashboard up, the drawer's gesture mirrored; with no
 		// dashboard set up, the custom screens (custom_screens.go).
-		if d.r != nil && g.X < d.r.drawerEdge() && (d.openDashboard() || d.openCustom("")) {
+		if d.r != nil && g.X < d.r.drawerEdge() && d.leftEdgeSwipe() {
 			return
 		}
 		if d.saverSwipe(-1) {
@@ -3713,7 +3729,8 @@ func (d *Display) frame() (next time.Duration) {
 		// that draws them, on a screen that is on.
 		s.radio = home.Get().OwnModes(s.radio, on)
 		s.lyric, s.hasLyric = home.Get().LyricNow(s.radio, now)
-		s.modernMusic = config.Get().Screen.ModernNowPlaying && d.r.h >= d.r.s(380)
+		s.hubMusic = config.Get().Screen.HubNowPlaying && d.r.h >= d.r.s(hubLeastHigh)
+		s.modernMusic = !s.hubMusic && config.Get().Screen.ModernNowPlaying && d.r.h >= d.r.s(380)
 		pos, _ := home.TrackPosition(s.radio)
 		// Both styles have the bar now, and it is one to seek on when what plays can be moved through
 		// from here (seekbar.go).
@@ -3731,6 +3748,7 @@ func (d *Display) frame() (next time.Duration) {
 	d.showingLibraryWord, d.showingQueue = s.libraryWord, s.queue
 	d.showingModes = s.modes()
 	d.showingSpoken, d.showingSpeed, d.showingSeek = s.spoken, speedWord(s.speed), s.seek
+	d.hubSceneLocked(&s, now)
 	unfollow := d.volumeSliderSceneLocked(&s, now, volTarget)
 	d.mu.Unlock()
 	if unfollow {
@@ -3740,7 +3758,11 @@ func (d *Display) frame() (next time.Duration) {
 		cover, _ := d.r.modernMusicLayout()
 		s.radio.Thumb = d.musicCoverSized.of(s.radio.Thumb, cover.Dx(), cover.Dy())
 	}
-	if !s.modernMusic || s.showDrawer {
+	if s.hubMusic {
+		cover, _ := d.r.hubMusicLayout()
+		s.radio.Thumb = d.musicCoverSized.of(s.radio.Thumb, cover.Dx(), cover.Dy())
+	}
+	if !s.modernMusic && !s.hubMusic || s.showDrawer {
 		s.radio.Art = d.artSized.of(s.radio.Art, d.r.w, d.r.h)
 	}
 	s.weather = home.Get().Weather()

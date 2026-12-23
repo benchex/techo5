@@ -224,6 +224,11 @@ type Screen struct {
 	// straight to the strip without showing the full page first.
 	MusicStrip       int  `json:"music_strip,omitempty"`
 	ModernNowPlaying bool `json:"modern_now_playing,omitempty"`
+	// HubNowPlaying is the third layout, over ModernNowPlaying, which is kept on with it: a version
+	// that does not know this one shows Modern.
+	HubNowPlaying bool `json:"hub_now_playing,omitempty"`
+	// SwipeMusic has a swipe in from the clock's left edge open the music rather than the dashboard.
+	SwipeMusic bool `json:"swipe_music,omitempty"`
 
 	// Language is which words the screen listens for in a turn — "en", "de", "es", "fr", "it", "nl",
 	// "pt", "ru", "ja" — empty for all of them. It has nothing to do with what the assistant understands or
@@ -647,8 +652,18 @@ func (w ScreenWriter) MusicStrip(seconds int) error {
 	return w.st.Update(func(c *Config) { c.Screen.MusicStrip = max(seconds, 0) })
 }
 
+// ModernNowPlaying chooses Modern, or with false Classic.
 func (w ScreenWriter) ModernNowPlaying(on bool) error {
-	return w.st.Update(func(c *Config) { c.Screen.ModernNowPlaying = on })
+	return w.st.Update(func(c *Config) { c.Screen.ModernNowPlaying, c.Screen.HubNowPlaying = on, false })
+}
+
+// HubNowPlaying chooses Hub, or with false Classic.
+func (w ScreenWriter) HubNowPlaying(on bool) error {
+	return w.st.Update(func(c *Config) { c.Screen.ModernNowPlaying, c.Screen.HubNowPlaying = on, on })
+}
+
+func (w ScreenWriter) SwipeMusic(on bool) error {
+	return w.st.Update(func(c *Config) { c.Screen.SwipeMusic = on })
 }
 
 func (w ScreenWriter) Language(v string) error {

@@ -172,10 +172,13 @@ type scene struct {
 	showWeather bool
 	forecast    forecastDays
 	// showRadar is the rain map in place of the forecast.
-	showRadar     bool
-	radar         home.RadarView
-	nowPlaying    bool
-	modernMusic   bool
+	showRadar   bool
+	radar       home.RadarView
+	nowPlaying  bool
+	modernMusic bool
+	// hubMusic is the page in its Hub layout (render_nowplaying_hub.go), and hubMenu its "more" card up.
+	hubMusic      bool
+	hubMenu       bool
 	musicPosition media.Position
 	// musicSeek is how a place chosen on the page's bar is sent, if it can be (seekbar.go).
 	musicSeek seekView
@@ -403,6 +406,8 @@ type scene struct {
 // renderer draws scenes onto one canvas. Faces are made once: parsing a font is cheap, but
 // building a face at each size is not something to do per frame.
 type renderer struct {
+	// hubKept is the ground and cover of Now Playing's Hub layout (render_nowplaying_hub.go).
+	hubKept hubKept
 	// under is the page kept under the drawer (under_drawer.go), underDimmed whether the frame under
 	// way has it put back dimmed already, and drawerUnder the drawer's copy of the frame before its rows.
 	under       underKept
@@ -1897,7 +1902,7 @@ func (r *renderer) footer(s scene) {
 		r.text(r.tiny, s.slideshowTrouble, r.margin, y, dim)
 	}
 	right := playingWord(s)
-	if s.nowPlaying && (s.libraryWord != "" && !s.modernMusic || s.spoken) {
+	if s.nowPlaying && (s.libraryWord != "" && !s.modernMusic || s.spoken || s.hubMusic) {
 		// The Library button has this corner, or the speed button; the page says itself what is playing.
 		// (The modern page has the Library button beside the star instead.)
 		return

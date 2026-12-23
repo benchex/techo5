@@ -6,6 +6,9 @@ package home
 // scale a camera frame or a photo to a panel is unreachable. These exist so the shared code in this
 // package compiles, and they keep the Show 5's numbers because that is where they came from.
 const (
+	// thumbSide is the square a cover or a logo is made into (meta.go).
+	thumbSide = 240
+
 	// cameraFrameW and H are the size frames are scaled to fit.
 	cameraFrameW = 960
 	cameraFrameH = 480

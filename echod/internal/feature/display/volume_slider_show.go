@@ -240,6 +240,11 @@ func (r *renderer) volumeSlider(s scene) {
 		edge, ink = rail, color.RGBA{242, 246, 250, 255}
 		lit, accent, knob = color.RGBA{163, 226, 211, 255}, color.RGBA{163, 226, 211, 255}, ink
 	}
+	if s.hubMusic {
+		tint := r.hubBase(s.radio).tint
+		card, rail, edge = hubMenuFill(tint), mix(tint, hubWhite, 0.30), mix(tint, hubWhite, 0.30)
+		ink, lit, accent, knob = hubWhite, hubWhite, hubWhite, hubWhite
+	}
 	rad := float64(r.s(16))
 	r.card(panel, rad, card)
 	r.roundStroke(panel, r.cardRadius(panel, rad), 2, edge)
