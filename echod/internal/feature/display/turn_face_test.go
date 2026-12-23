@@ -44,6 +44,7 @@ func faceTurnAt(start time.Time, t float64) scene {
 func TestFaceTurnPlays(t *testing.T) {
 	dir := os.Getenv("FACE_PREVIEW")
 	faceState.set = false
+	bot = newBot()
 	start := time.Date(2026, 10, 23, 20, 0, 0, 0, time.Local)
 	r := newRenderer(image.NewRGBA(image.Rect(0, 0, showWide, showHigh)))
 	var last scene

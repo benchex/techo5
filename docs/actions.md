@@ -2664,6 +2664,46 @@ data:
   calendars: calendar.family
 ```
 
+## Change the face
+
+In YAML, refer to these actions as `esphome.<node>_face_mood`, `esphome.<node>_face_react`,
+`esphome.<node>_face_look` and `esphome.<node>_face_theme`.
+
+The Face (the **Face** clock style, and the **Face** turn screen) is after [BBot](https://github.com/bwndapp/bbot):
+round eyes under lids, and a mouth, on a ball that turns to look. These four change it wherever it is
+shown. The face is its own while a voice turn plays (curious while listening, thinking, then happy once
+it has answered) and wears what it was last given the rest of the time.
+
+`face_mood` sets what the face wears at rest. It is one of BBot's thirty: `idle`, `content`, `relieved`,
+`happy`, `joy`, `excited`, `love`, `pleading`, `shy`, `surprised`, `scared`, `curious`, `confused`,
+`dizzy`, `thinking`, `focus`, `suspicious`, `unimpressed`, `smug`, `sly`, `bored`, `exasperated`,
+`worried`, `guilty`, `sad`, `disgusted`, `annoyed`, `angry`, `sleepy` and `sleep`; or `classic`, which
+goes back to the Face turn screen's original face. `seconds`, above zero, puts the face back to `idle`
+after that long. A mood stays until another is set, and is forgotten at a restart.
+
+`face_react` plays a reaction over the mood: `blink`, `wink`, `nod`, `shake`, `bounce`, `pop`, `boing`,
+`spin` or `jitter`. Several, separated by commas, play at once.
+
+`face_look` sends the eyes to `x`, `y`, each from -1 to 1 (left and up are negative), for `seconds`
+(under a second if left out). How far they go depends on the mood: a sleeping face does not look.
+
+`face_theme` sets the colors: `bare` (eyes and mouth over the page, the default), `default`, `inverted`,
+`acid`, `sky` and `amber`, which have a head, or `#rrggbb` for that color on a black head. A theme is
+forgotten at a restart.
+
+```yaml
+action: esphome.office_face_mood
+data:
+  mood: sleepy
+  seconds: 600
+```
+
+```yaml
+action: esphome.office_face_react
+data:
+  reaction: nod, pop
+```
+
 ## Set the night hours
 
 In YAML, refer to this action as `esphome.<node>_screen_night_hours`.

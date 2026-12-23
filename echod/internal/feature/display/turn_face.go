@@ -165,7 +165,13 @@ func faceNow(target faceLook, now time.Time) faceLook {
 // faceSettled is whether the face has stopped moving toward its expression, for a turn that is over:
 // no more frames are needed once it has. Any other turn screen is settled.
 func faceSettled(v *eqView) bool {
-	if v == nil || v.style != "face" || !faceState.set {
+	if v == nil || v.style != "face" {
+		return true
+	}
+	if !bot.isClassic() {
+		return bot.settled(v.phase, time.Now())
+	}
+	if !faceState.set {
 		return true
 	}
 	target := faceFor(v.phase, 0)
@@ -192,6 +198,11 @@ func faceColors(phase string, night bool, ground color.RGBA) (ink, glow color.RG
 
 // drawFace draws the face in the middle of band, over ground, for the turn in v at now.
 func drawFace(dst *image.RGBA, band image.Rectangle, v *eqView, now time.Time, ground color.RGBA) {
+	// The bot face (face_bot.go) unless somebody asked for this one (face_mood classic).
+	if !bot.isClassic() {
+		bot.render(dst, band, v, now, ground)
+		return
+	}
 	t := float64(now.UnixMilli()%(1<<40)) / 1000
 	f := faceNow(faceFor(v.phase, t), now)
 	e := turnEnergy(v)

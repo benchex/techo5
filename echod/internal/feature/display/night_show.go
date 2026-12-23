@@ -34,7 +34,7 @@ const nightNever = ""
 // other night. The rest put a page up from an automation: the calendar, the forecast, the rain map,
 // the music library.
 func (d *Display) Actions() []*esphome.Action {
-	return []*esphome.Action{{
+	actions := []*esphome.Action{{
 		Name: "screen_night_hours",
 		Args: []esphome.Arg{{Name: "start", Type: esphome.ArgString}, {Name: "end", Type: esphome.ArgString}},
 		Run:  func(c esphome.Call) (any, error) { return nil, d.setNightHours(c.String("start"), c.String("end")) },
@@ -83,6 +83,7 @@ func (d *Display) Actions() []*esphome.Action {
 		Args: []esphome.Arg{{Name: "tab", Type: esphome.ArgString}},
 		Run:  func(c esphome.Call) (any, error) { return nil, d.libraryAsked(c.String("tab")) },
 	}}
+	return append(actions, d.faceActions()...)
 }
 
 // weatherShown is the weather_show and radar_show actions: the forecast or the rain map, as a tap on

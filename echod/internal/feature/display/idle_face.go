@@ -42,6 +42,9 @@ func faceSeconds(now time.Time) float64 { return float64(now.UnixMilli()%(1<<40)
 // idleFaceWait is how long the face at rest, drawn at now, can stay as it is: a short frame while it
 // blinks or looks elsewhere, else until the next of those or the next second, for the time under it.
 func idleFaceWait(now time.Time) time.Duration {
+	if !bot.isClassic() {
+		return bot.wait(now)
+	}
 	t := faceSeconds(now)
 	// Still easing out of the last voice turn's expression.
 	want, have := idleLook(faceRest, t), faceState.look
@@ -83,9 +86,14 @@ func idleFaceWait(now time.Time) time.Duration {
 	return max(time.Duration(wait*float64(time.Second)), idleFrameFast)
 }
 
-// drawIdleFace draws the resting face in the middle of area. The face itself fills about half the
+// drawIdleFace draws the resting face in the middle of area. The classic face fills about half the
 // height of the box it is drawn in, so the box is taller than area.
 func drawIdleFace(dst *image.RGBA, area image.Rectangle, now time.Time, ground color.RGBA) {
+	// The bot face sizes its own box to the area (face_bot.go).
+	if !bot.isClassic() {
+		drawFace(dst, area, &eqView{style: "face", phase: idlePhase}, now, ground)
+		return
+	}
 	cx, cy := (area.Min.X+area.Max.X)/2, (area.Min.Y+area.Max.Y)/2
 	half := min(area.Dy()*3/2, area.Dx()) / 2
 	drawFace(dst, image.Rect(cx-half, cy-half, cx+half, cy+half),

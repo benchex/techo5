@@ -66,7 +66,7 @@ func (d *Display) glowBacklight() int {
 // Show; both empty is no night. screen_weekend_night_hours sets the weekend's the same way; both empty
 // is the same as every other night.
 func (d *Display) Actions() []*esphome.Action {
-	return []*esphome.Action{{
+	actions := []*esphome.Action{{
 		Name: "screen_night_hours",
 		Args: []esphome.Arg{{Name: "start", Type: esphome.ArgString}, {Name: "end", Type: esphome.ArgString}},
 		Run:  func(c esphome.Call) (any, error) { return nil, d.setNightHours(c.String("start"), c.String("end")) },
@@ -77,6 +77,7 @@ func (d *Display) Actions() []*esphome.Action {
 			return nil, d.setWeekendNightHours(c.String("start"), c.String("end"))
 		},
 	}}
+	return append(actions, d.faceActions()...)
 }
 
 // nightSoon is how soon the red clock comes up when it was just asked for: the night starting, Night
