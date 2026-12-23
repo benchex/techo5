@@ -177,8 +177,11 @@ type scene struct {
 	nowPlaying  bool
 	modernMusic bool
 	// hubMusic is the page in its Hub layout (render_nowplaying_hub.go), and hubMenu its "more" card up.
-	hubMusic      bool
-	hubMenu       bool
+	hubMusic bool
+	hubMenu  bool
+	// hubWords is the song's words in place of its name on that page, and words what there is of them.
+	hubWords      bool
+	words         home.Words
 	musicPosition media.Position
 	// musicSeek is how a place chosen on the page's bar is sent, if it can be (seekbar.go).
 	musicSeek seekView

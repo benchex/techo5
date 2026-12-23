@@ -37,3 +37,38 @@ func TestTheWordsFollowTheSong(t *testing.T) {
 		t.Error("words shown for a song whose position nobody gave")
 	}
 }
+
+// Every line of the words with the one sung, or the reason there are none.
+func TestAllTheWordsOrWhyNot(t *testing.T) {
+	config.Use(filepath.Join(t.TempDir(), "state.json"))
+	f := Get()
+	r := Radio{Title: "Long Road", Artist: "The Made-Up Band"}
+	key := r.Title + "\x00" + r.Artist
+	start := time.Now()
+	if w := f.WordsNow(r, start); w.State != WordsOff {
+		t.Errorf("with the switch off: %+v", w)
+	}
+	if err := config.Set().Home().Lyrics(true); err != nil {
+		t.Fatal(err)
+	}
+	media.ClearPosition()
+	if w := f.WordsNow(r, start); w.State != WordsNoPlace {
+		t.Errorf("with no position: %+v", w)
+	}
+	media.SetPosition(media.Position{Title: r.Title, At: start, Pos: 0, Dur: time.Minute, Rate: 1})
+	t.Cleanup(media.ClearPosition)
+	rememberLyrics(key, lyricsEntry{failed: time.Now()})
+	if w := f.WordsNow(r, start); w.State != WordsFailed {
+		t.Errorf("after a failed lookup: %+v", w)
+	}
+	rememberLyrics(key, lyricsEntry{})
+	if w := f.WordsNow(r, start); w.State != WordsNone {
+		t.Errorf("with none found: %+v", w)
+	}
+	rememberLyrics(key, lyricsEntry{lines: []lyrics.Line{{At: 5 * time.Second, Text: "first"}, {At: 9 * time.Second, Text: "second"}}})
+	for after, want := range map[time.Duration]int{0: -1, 5 * time.Second: 0, 8 * time.Second: 0, 20 * time.Second: 1} {
+		if w := f.WordsNow(r, start.Add(after)); w.State != WordsShown || len(w.Lines) != 2 || w.At != want {
+			t.Errorf("at %v: %+v, want line %d", after, w, want)
+		}
+	}
+}

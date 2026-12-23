@@ -17,6 +17,7 @@ import (
 	"github.com/HuskerMinion/techo5/echod/internal/feature/media"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/timer"
 	"github.com/HuskerMinion/techo5/echod/internal/hardware/touch"
+	"github.com/HuskerMinion/techo5/echod/internal/lib/lyrics"
 )
 
 func hubScene() scene {
@@ -38,6 +39,9 @@ func hubSized(r *renderer, s scene) scene {
 // The Hub page in the states it has, on each panel. NOW_HUB_OUT keeps the pictures.
 func TestHubPageDraws(t *testing.T) {
 	useConfig(t, filepath.Join(t.TempDir(), "state.json"))
+	if err := config.Set().Home().Lyrics(true); err != nil {
+		t.Fatal(err)
+	}
 	with := func(f func(*scene)) scene { s := hubScene(); f(&s); return s }
 	cases := map[string]scene{
 		"playing": hubScene(),
@@ -56,9 +60,15 @@ func TestHubPageDraws(t *testing.T) {
 		"timers": with(func(s *scene) {
 			s.timers = []timer.Countdown{{Name: "Pasta", Total: time.Hour, Left: 7*time.Minute + 42*time.Second, Active: true}, {Name: "Tea", Total: time.Hour, Left: 9 * time.Minute, Active: true}}
 		}),
-		"book":   with(func(s *scene) { s.spoken, s.speed, s.hubMenu = true, 1.25, true }),
-		"lyric":  with(func(s *scene) { s.hasLyric = true; s.lyric.Line = "and the water came up to the door" }),
-		"volume": with(func(s *scene) { s.volSlider = volumeSliderView{open: true} }),
+		"book":        with(func(s *scene) { s.spoken, s.speed, s.hubMenu = true, 1.25, true }),
+		"words":       with(func(s *scene) { s.hubWords, s.words = true, hubTestWords(3) }),
+		"words-start": with(func(s *scene) { s.hubWords, s.words = true, hubTestWords(-1) }),
+		"words-gap":   with(func(s *scene) { s.hubWords, s.words = true, hubTestWords(5) }),
+		"words-end":   with(func(s *scene) { s.hubWords, s.words = true, hubTestWords(8) }),
+		"words-menu":  with(func(s *scene) { s.hubWords, s.hubMenu, s.words = true, true, hubTestWords(3) }),
+		"words-none":  with(func(s *scene) { s.hubWords, s.words = true, home.Words{State: home.WordsNone} }),
+		"words-place": with(func(s *scene) { s.hubWords, s.words = true, home.Words{State: home.WordsNoPlace} }),
+		"volume":      with(func(s *scene) { s.volSlider = volumeSliderView{open: true} }),
 	}
 	for _, panel := range []image.Point{{960, 480}, {1280, 800}, {1920, 1080}} {
 		for name, s := range cases {
@@ -97,9 +107,9 @@ func TestHubPageLayout(t *testing.T) {
 				}
 			}
 		}
-		full := hubControls{queue: true, spoken: true, seek: true, speed: "1x", modes: hubScene().radio.Modes}
+		full := hubControls{queue: true, words: true, spoken: true, seek: true, speed: "1x", modes: hubScene().radio.Modes}
 		card, items := r.hubMenuLayout(full)
-		if len(items) != 8 || !card.In(details) {
+		if len(items) != 9 || !card.In(details) {
 			t.Errorf("%v: %d choices on %v, in %v", panel, len(items), card, details)
 		}
 		for i, a := range items {
@@ -312,5 +322,102 @@ func TestMusicLayoutSetting(t *testing.T) {
 	}
 	if len(musicLayoutChoices()) != 3 {
 		t.Errorf("choices %v", musicLayoutChoices())
+	}
+}
+
+func hubTestWords(at int) home.Words {
+	w := home.Words{State: home.WordsShown, At: at}
+	for i, t := range []string{"The gutters filled by half past nine", "And nobody came to the door", "I counted the lamps along the line",
+		"Till I couldn't count them any more, not one", "So leave the kitchen light", "", "We'll dry out in the morning", "After the rain", "After the rain"} {
+		w.Lines = append(w.Lines, lyrics.Line{At: time.Duration(i*5) * time.Second, Text: t})
+	}
+	return w
+}
+
+// With lyrics on, a tap on the cover or the card's choice puts the words up, and a tap on the cover or on
+// the words puts them away; with lyrics off the cover is play and pause, as it is elsewhere.
+func TestHubCoverTurnsToTheWords(t *testing.T) {
+	d, st := hubDisplay(t)
+	cover, _ := d.r.hubMusicLayout()
+	tapRect(d, cover)
+	if d.hubWords {
+		t.Fatal("the words came up with lyrics off")
+	}
+	d.showingHubC.words = true
+	sent := len(st.transports)
+	for _, b := range []image.Rectangle{cover, cover} {
+		was := d.hubWords
+		if tapRect(d, b); d.hubWords == was {
+			t.Errorf("a tap on the cover left the words up %v", was)
+		}
+	}
+	tapRect(d, cover)
+	if tapRect(d, d.r.hubWordsRect()); d.hubWords {
+		t.Error("a tap on the words left them up")
+	}
+	_, _, _, _, more := d.r.hubRow()
+	tapRect(d, more)
+	_, items := d.r.hubMenuLayout(d.showingHubC)
+	for _, it := range items {
+		if it.what == hubLyrics {
+			tapRect(d, it.r)
+		}
+	}
+	if !d.hubWords || hubMenuUp(d) {
+		t.Errorf("the card's Lyrics: words %v, card still up %v", d.hubWords, hubMenuUp(d))
+	}
+	if len(st.transports) != sent {
+		t.Errorf("turning to the words also sent %v", st.transports[sent:])
+	}
+}
+
+// The words stay from song to song, through what covers the page, and end with the music.
+func TestHubWordsStayUntilTheMusicEnds(t *testing.T) {
+	d, _ := hubDisplay(t)
+	if err := config.Set().Home().Lyrics(true); err != nil {
+		t.Fatal(err)
+	}
+	d.hubWords = true
+	s := hubScene()
+	if d.hubSceneLocked(&s, time.Now()); !s.hubWords {
+		t.Error("the words are not on the page")
+	}
+	covered := scene{phase: "idle", playing: true}
+	if d.hubSceneLocked(&covered, time.Now()); !d.hubWords {
+		t.Error("the words went while the music plays")
+	}
+	over := scene{phase: "idle"}
+	if d.hubSceneLocked(&over, time.Now()); d.hubWords {
+		t.Error("the words outlived the music")
+	}
+}
+
+// Whatever line is sung, it is on the page and the words stay between the top row and the buttons.
+func TestHubWordsKeepTheirPlace(t *testing.T) {
+	for _, panel := range []image.Point{{960, 480}, {1280, 800}, {1920, 1080}} {
+		s := hubScene()
+		s.hubWords, s.words = true, home.Words{State: home.WordsShown, At: -1}
+		empty := newRenderer(image.NewRGBA(image.Rectangle{Max: panel}))
+		empty.draw(hubSized(empty, s))
+		for at := range 9 {
+			s.words = hubTestWords(at)
+			r := newRenderer(image.NewRGBA(image.Rectangle{Max: panel}))
+			r.draw(hubSized(r, s))
+			box, differs := diffBox(r, empty)
+			if room := r.hubWordsRect(); !differs || !box.In(image.Rect(room.Min.X-r.s(4), room.Min.Y, room.Max.X+r.s(4), room.Max.Y)) {
+				t.Errorf("%v line %d: words over %v, room %v", panel, at, box, room)
+			}
+			white := 0
+			for y := box.Min.Y; y < box.Max.Y; y++ {
+				for x := box.Min.X; x < box.Max.X; x++ {
+					if r.dst.RGBAAt(x, y) == hubWhite {
+						white++
+					}
+				}
+			}
+			if white == 0 {
+				t.Errorf("%v: line %d is not shown as the one sung", panel, at)
+			}
+		}
 	}
 }
