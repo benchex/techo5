@@ -469,6 +469,7 @@ type Display struct {
 	showingHub  bool
 	showingHubC hubControls
 	hubMenuAt   time.Time
+	hubWords    bool // the words are up in place of the song's name, song after song until put away
 	libSwiped   bool
 
 	// press is the finger a press is shown under, pageShown the page the last frame drew, which a

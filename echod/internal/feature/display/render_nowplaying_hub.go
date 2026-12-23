@@ -42,13 +42,14 @@ var (
 type hubControls struct {
 	library             string // the Library button's word, empty for no button
 	queue, spoken, seek bool
+	words               bool // the song's words can be asked for: Lyrics is on, and it is a song
 	speed               string
 	modes               home.PlayModes
 }
 
 func (s scene) hubControls() hubControls {
 	return hubControls{library: s.libraryWord, queue: s.queue && !s.spoken, spoken: s.spoken, seek: s.seek,
-		speed: speedWord(s.speed), modes: s.modes()}
+		words: home.LyricsOn() && !s.spoken, speed: speedWord(s.speed), modes: s.modes()}
 }
 
 // hubMusicLayout is the cover, and the column beside it for everything else.
@@ -103,6 +104,7 @@ const (
 	hubShuffle
 	hubRepeat
 	hubQueue
+	hubLyrics
 	hubVolume
 	hubSpeed
 	hubBack15
@@ -127,6 +129,7 @@ func (r *renderer) hubMenuLayout(c hubControls) (card image.Rectangle, items []h
 	add(c.modes.ShuffleShown(), hubShuffle)
 	add(c.modes.RepeatShown(), hubRepeat)
 	add(c.queue, hubQueue)
+	add(c.words, hubLyrics)
 	add(true, hubVolume)
 	add(c.spoken, hubSpeed)
 	add(c.seek, hubBack15, hubForward30)
@@ -253,10 +256,15 @@ func (r *renderer) hubNowPlaying(s scene) {
 	quiet, raised := mix(tint, hubWhite, 0.78), mix(tint, hubWhite, 0.18)
 
 	r.hubTopRow(s, tint)
-	r.hubWords(s, quiet)
-
 	_, details := r.hubMusicLayout()
-	if p := s.musicPosition; p.Dur > 0 {
+	switch {
+	case s.hubMenu: // the card is over them, but for its round corners
+	case s.hubWords:
+		r.hubLyricsPage(s, tint)
+	default:
+		r.hubSong(s, quiet)
+	}
+	if p := s.musicPosition; p.Dur > 0 && !s.hubWords {
 		y, elapsed := r.hubBarY(), p.Now(s.now)
 		r.seekBar(s.musicSeek, details.Min.X, details.Max.X, y, elapsed, p.Dur, mix(tint, hubWhite, 0.28), hubWhite)
 		total := musicTime(p.Dur)
@@ -322,6 +330,9 @@ func (r *renderer) hubTopRow(s scene, tint color.RGBA) {
 	} else if word == "" || s.radio.Title == "" {
 		word = tr("now_playing") // the source is the headline
 	}
+	if s.hubWords && s.radio.Title != "" {
+		word = s.radio.Title // its name is under the words
+	}
 	if run := nowPlayingTimers(s); len(run) > 0 {
 		icon, word, timed = "timer-outline", timer.LeftText(run[0].Left), true
 		if len(run) > 1 {
@@ -343,13 +354,13 @@ func (r *renderer) hubTopRow(s scene, tint color.RGBA) {
 	}
 }
 
-// hubWords is the song, who plays it, and the album, or the line being sung while the words are known.
+// hubSong is the song, who plays it, and the album.
 // Larger text takes the album off, and then the title's second line, before it reaches the bar.
-func (r *renderer) hubWords(s scene, quiet color.RGBA) {
+func (r *renderer) hubSong(s scene, quiet color.RGBA) {
 	_, details := r.hubMusicLayout()
 	x, width := details.Min.X, details.Dx()
 	rd := s.radio
-	title, artist, last, lastInk := rd.Title, rd.Artist, rd.Album, quiet
+	title, artist, last := rd.Title, rd.Artist, rd.Album
 	if title == "" {
 		title, last = rd.Now, ""
 		if title == "" {
@@ -365,10 +376,6 @@ func (r *renderer) hubWords(s scene, quiet color.RGBA) {
 	starting := radioStarting(rd)
 	if starting != "" {
 		title, artist, last = starting, "", ""
-	} else if s.hasLyric {
-		if last, lastInk = s.lyric.Line, hubWhite; last == "" {
-			last = "· · ·"
-		}
 	}
 
 	floor := r.hubBarY() - r.s(seekReach)
@@ -409,8 +416,90 @@ func (r *renderer) hubWords(s scene, quiet color.RGBA) {
 		y += artistStep
 	}
 	if last != "" {
-		r.text(r.tiny, r.clipTo(r.tiny, last, width), x, y+r.tiny.Metrics().Ascent.Ceil(), lastInk)
+		r.text(r.tiny, r.clipTo(r.tiny, last, width), x, y+r.tiny.Metrics().Ascent.Ceil(), quiet)
 	}
+}
+
+// hubWordsRect is where the words are, between the column's top row and its buttons.
+func (r *renderer) hubWordsRect() image.Rectangle {
+	_, details := r.hubMusicLayout()
+	_, _, play, _, _ := r.hubRow()
+	return image.Rect(details.Min.X, details.Min.Y+r.s(44)+r.s(14), details.Max.X, play.Min.Y-r.s(8))
+}
+
+// hubLyricsPage is the song's words, the line being sung white and the ones round it dim, or why there
+// are none. The line before stays above the one sung for as long as there is room for it.
+func (r *renderer) hubLyricsPage(s scene, tint color.RGBA) {
+	b, w := r.hubWordsRect(), s.words
+	face := r.small
+	step, gap := face.Metrics().Height.Ceil(), r.s(8)
+	dim := mix(tint, hubWhite, 0.62)
+	if w.State != home.WordsShown {
+		lines := r.wrap(face, hubWordsWhy(w.State), b.Dx())
+		y := b.Min.Y + max(b.Dy()-len(lines)*step, 0)/2
+		for _, line := range lines {
+			if y+step > b.Max.Y {
+				break
+			}
+			r.text(face, r.clipTo(face, line, b.Dx()), b.Min.X, y+face.Metrics().Ascent.Ceil(), dim)
+			y += step
+		}
+		return
+	}
+	said := func(i int) []string {
+		if t := w.Lines[i].Text; t != "" {
+			return r.wrap(face, t, b.Dx())
+		}
+		if i == w.At {
+			return []string{"· · ·"} // the music alone
+		}
+		return nil
+	}
+	high := func(lines []string) int { return len(lines)*step + gap }
+	y := b.Min.Y
+	first := max(w.At, 0)
+	for i := first - 1; i >= 0; i-- {
+		if before := said(i); before != nil {
+			if high(before)+high(said(first)) <= b.Dy()*2/3 {
+				first = i
+			}
+			break
+		}
+	}
+	for i := first; i < len(w.Lines); i++ {
+		lines, ink := said(i), dim
+		if i == w.At {
+			ink = hubWhite
+		}
+		if lines == nil {
+			continue
+		}
+		// A line is shown whole, but for one being sung that is longer than all the room there is.
+		if i != w.At && y+len(lines)*step > b.Max.Y {
+			return
+		}
+		for _, line := range lines {
+			if y+step > b.Max.Y {
+				return
+			}
+			r.text(face, r.clipTo(face, line, b.Dx()), b.Min.X, y+face.Metrics().Ascent.Ceil(), ink)
+			y += step
+		}
+		y += gap
+	}
+}
+
+// hubWordsWhy says why there are no words.
+func hubWordsWhy(s home.WordsState) string {
+	switch s {
+	case home.WordsNoPlace:
+		return tr("lyrics_no_place")
+	case home.WordsLooking:
+		return tr("lyrics_looking")
+	case home.WordsFailed:
+		return tr("lyrics_failed")
+	}
+	return tr("lyrics_none")
 }
 
 // hubMenuCard draws the "more" card.
@@ -431,6 +520,8 @@ func (r *renderer) hubMenuCard(s scene, tint color.RGBA) {
 			lit, one = c.modes.Repeat != home.RepeatOff && c.modes.Repeat != "", c.modes.Repeat == home.RepeatOne
 		case hubQueue:
 			icon, word = "playlist-play", libWord(libQueue)
+		case hubLyrics:
+			icon, word, lit = "script-text-outline", tr("lyrics"), s.hubWords
 		case hubVolume:
 			icon, word = "volume-high", tr("volume")
 		case hubSpeed:

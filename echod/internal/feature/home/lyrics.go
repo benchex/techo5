@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 
@@ -174,4 +175,59 @@ func rememberLyrics(key string, e lyricsEntry) {
 		delete(lyricsCache.songs, lyricsCache.order[0])
 		lyricsCache.order = lyricsCache.order[1:]
 	}
+}
+
+// WordsState is what there is of a song's words.
+type WordsState int
+
+const (
+	WordsOff     WordsState = iota // the switch is off
+	WordsNoPlace                   // the source does not say where the song is
+	WordsLooking                   // being looked up
+	WordsFailed                    // the lookup did not get through; it is tried again
+	WordsNone                      // no timed words for this song
+	WordsShown
+)
+
+// Words is all of a song's words, for a page that shows more than the line being sung. Lines is shared
+// with the cache and is not to be written to. At is the line being sung, -1 before the first.
+type Words struct {
+	State WordsState
+	Lines []lyrics.Line
+	At    int
+}
+
+// WordsNow is the words for the song on the page at now, or why there are none.
+func (f *Feature) WordsNow(r Radio, now time.Time) Words {
+	if !LyricsOn() {
+		return Words{}
+	}
+	if r.Title == "" || r.Artist == "" || r.Stand {
+		return Words{State: WordsNone}
+	}
+	pos, ok := TrackPosition(r)
+	if !ok {
+		return Words{State: WordsNoPlace}
+	}
+	key := r.Title + "\x00" + r.Artist
+	lines, known := cachedLyrics(key)
+	switch {
+	case !known:
+		f.lookUpLyrics(key, r.Title, r.Artist, r.Album, pos.Dur)
+		return Words{State: WordsLooking}
+	case len(lines) == 0 && lyricsFailed(key):
+		return Words{State: WordsFailed}
+	case len(lines) == 0:
+		return Words{State: WordsNone}
+	}
+	at := pos.Now(now)
+	return Words{State: WordsShown, Lines: lines,
+		At: sort.Search(len(lines), func(i int) bool { return lines[i].At > at }) - 1}
+}
+
+// lyricsFailed is whether the last lookup of a song failed, rather than found nothing.
+func lyricsFailed(key string) bool {
+	lyricsCache.mu.Lock()
+	defer lyricsCache.mu.Unlock()
+	return !lyricsCache.songs[key].failed.IsZero()
 }

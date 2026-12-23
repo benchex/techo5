@@ -24,6 +24,11 @@ func (d *Display) hubSceneLocked(s *scene, now time.Time) {
 	d.showingHub, d.showingHubC = s.hubMusic, hubControls{}
 	if s.hubMusic {
 		d.showingHubC = s.hubControls()
+		if d.hubWords && d.showingHubC.words {
+			s.hubWords, s.words = true, home.Get().WordsNow(s.radio, now)
+		}
+	} else if !s.playing && !s.paused {
+		d.hubWords = false // the music is over: the next starts with its name
 	}
 	if d.hubMenuAt.IsZero() {
 		return
@@ -42,6 +47,14 @@ func (d *Display) hubMenuTouched() {
 	d.mu.Unlock()
 	d.wake()
 	time.AfterFunc(hubMenuIdle+50*time.Millisecond, d.wake)
+}
+
+// hubWordsTurn puts the words up in place of the song's name, or away.
+func (d *Display) hubWordsTurn() {
+	d.mu.Lock()
+	d.hubWords = !d.hubWords
+	d.mu.Unlock()
+	d.wake()
 }
 
 func (d *Display) hubMenuAway() {
@@ -77,14 +90,19 @@ func (d *Display) hubTapFirst(at image.Point) bool {
 	return false
 }
 
-// hubTap is a tap on the page, which takes them all while it is up: a button's, or play and pause
-// anywhere else, as on the other layouts.
+// hubTap is a tap on the page, which takes them all while it is up: a button's, the cover's, which turns
+// between the song's name and its words, or play and pause anywhere else, as on the other layouts. With
+// the words up a tap on them puts them away too.
 func (d *Display) hubTap(at image.Point) bool {
 	up, c, _ := d.hubState()
 	if !up {
 		return false
 	}
-	star, back, _, next, more := d.r.hubRow()
+	star, back, play, next, more := d.r.hubRow()
+	cover, _ := d.r.hubMusicLayout()
+	d.mu.Lock()
+	words := d.hubWords
+	d.mu.Unlock()
 	switch {
 	case at.In(d.r.buttonReach(star)):
 		go d.favorite()
@@ -102,6 +120,8 @@ func (d *Display) hubTap(at image.Point) bool {
 		} else {
 			d.skipMusic(+1)
 		}
+	case c.words && (at.In(cover) || words && at.In(d.r.hubWordsRect()) && !at.In(d.r.buttonReach(play))):
+		d.hubWordsTurn()
 	default:
 		d.toggleMusic()
 	}
@@ -143,6 +163,8 @@ func (d *Display) hubMenuTap(at image.Point, c hubControls) {
 		spokenSkipBy(seekForward)
 	case hubQueue:
 		d.reopenLibrary(true)
+	case hubLyrics:
+		d.hubWordsTurn()
 	case hubVolume:
 		d.openVolumeSlider()
 	case hubStop:
